@@ -23,7 +23,7 @@ Docker will automatically:
 - Start PostgreSQL
 - Run database migrations
 - Seed demo accounts
-- Start the API on :4000
+- Start the API on :4001
 - Start the frontend on :5173
 
 ---
