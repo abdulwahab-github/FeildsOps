@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TECHNICIAN
+  CLIENT
+}
+
+enum JobStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  JOB_CREATED
+  JOB_ASSIGNED
+  JOB_STATUS_CHANGED
+  JOB_NOTE_ADDED
+  JOB_REASSIGNED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  name          String
+  role          Role
+  phone         String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  // Relations
+  clientJobs        Job[]          @relation("ClientJobs")
+  technicianJobs    Job[]          @relation("TechnicianJobs")
+  createdJobs       Job[]          @relation("CreatedByJobs")
+  jobNotes          JobNote[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  refreshTokens     RefreshToken[]
+
+  @@map("users")
+}
+
+model Job {
+  id            String     @id @default(uuid())
+  title         String
+  description   String
+  status        JobStatus  @default(PENDING)
+  scheduledAt   DateTime?
+  completedAt   DateTime?
+  address       String?
+  priority      String     @default("NORMAL")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  // Relations
+  clientId      String
+  client        User       @relation("ClientJobs", fields: [clientId], references: [id])
+
+  technicianId  String?
+  technician    User?      @relation("TechnicianJobs", fields: [technicianId], references: [id])
+
+  createdById   String
+  createdBy     User       @relation("CreatedByJobs", fields: [createdById], references: [id])
+
+  notes         JobNote[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  @@map("jobs")
+}
+
+model JobNote {
+  id          String   @id @default(uuid())
+  content     String
+  isInternal  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobId       String
+  job         Job      @relation(fields: [jobId], references: [id])
+
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+
+  @@map("job_notes")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+
+  jobId     String?
+  job       Job?             @relation(fields: [jobId], references: [id])
+
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  action     String
+  entity     String
+  entityId   String
+  oldValue   Json?
+  newValue   Json?
+  createdAt  DateTime @default(now())
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+
+  jobId      String?
+  job        Job?     @relation(fields: [jobId], references: [id])
+
+  @@map("audit_logs")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
